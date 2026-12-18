@@ -1,7 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { supabase } from '@/composables/useSupabase'
+import { supabase, recoveryCallback } from '@/composables/useSupabase'
 
 const routes = [
+  {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: () => import('@/views/ResetPasswordView.vue')
+  },
   {
     path: '/auth',
     name: 'Auth',
@@ -48,6 +53,11 @@ const router = createRouter({
 router.beforeEach(async (to, _from, next) => {
   const { data: { session } } = await supabase.auth.getSession()
   const isAuthenticated = !!session
+
+  if (recoveryCallback.recovery && to.path === '/' && _from.matched.length === 0) {
+    next('/reset-password')
+    return
+  }
 
   if (to.meta.requiresAuth && !isAuthenticated) {
     next('/auth')

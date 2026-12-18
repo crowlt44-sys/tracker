@@ -93,6 +93,10 @@
               </div>
             </div>
 
+            <RouterLink v-if="activeTab === 'login'" to="/reset-password" class="block text-right text-sm font-semibold text-dark-base hover:underline">
+              Lupa password?
+            </RouterLink>
+
             <div class="pt-4">
               <button
                 type="submit"
