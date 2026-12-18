@@ -1,6 +1,6 @@
 <template>
   <div v-if="!authLoading" class="min-h-screen flex flex-col">
-    <template v-if="user">
+    <template v-if="user && $route.name !== 'ResetPassword'">
       <TheHeader
         @toggle-sidebar="sidebarOpen = !sidebarOpen"
         :total-pengeluaran="totalPengeluaran"

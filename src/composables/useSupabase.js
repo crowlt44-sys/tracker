@@ -1,5 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 
+// Capture recovery parameters before Supabase consumes them during initialization.
+const callbackHash = new URLSearchParams(window.location.hash.slice(1))
+const callbackQuery = new URLSearchParams(window.location.search)
+export const recoveryCallback = {
+  recovery: callbackHash.get('type') === 'recovery',
+  present: callbackHash.get('type') === 'recovery' || callbackQuery.has('code'),
+  error: callbackHash.has('error') || callbackQuery.has('error')
+}
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
