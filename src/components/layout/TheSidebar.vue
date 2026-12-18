@@ -79,13 +79,14 @@
     style="padding-bottom: env(safe-area-inset-bottom, 20px)"
   >
     <div class="pointer-events-auto w-[92%] max-w-[360px]">
-      <div class="glass-pill rounded-[40px] px-2 py-2.5 flex items-center justify-around">
+      <div class="glass-pill rounded-[40px] px-2 py-2.5 grid grid-cols-5 items-center">
 
         <!-- Left items -->
         <template v-for="item in leftItems" :key="item.key">
           <button
             @click="navigateTo(item.key)"
-            class="relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-2xl transition-all duration-300 min-w-[54px] group btn-ripple"
+            :aria-current="currentRoute === item.key ? 'page' : undefined"
+            class="relative flex min-w-0 flex-col items-center gap-0.5 px-1 py-2 rounded-2xl group btn-ripple"
             :class="currentRoute === item.key ? 'text-dark-base' : 'text-gray-400'"
           >
             <!-- Active background pill -->
@@ -98,8 +99,7 @@
 
             <HugeiconsIcon
               :icon="item.icon"
-              class="relative w-5 h-5 transition-all duration-300"
-              :class="currentRoute === item.key ? 'scale-110 -translate-y-0.5' : 'group-hover:scale-105'"
+              class="relative w-5 h-5"
               :stroke-width="currentRoute === item.key ? 2.5 : 1.5"
             />
             <span
@@ -122,22 +122,17 @@
         <!-- Center FAB -->
         <button
           @click="navigateTo('Transactions')"
-          class="relative flex flex-col items-center justify-center w-14 h-14 rounded-2xl transition-all duration-300 -mt-5 btn-ripple group"
+          :aria-current="currentRoute === 'Transactions' ? 'page' : undefined"
+          class="relative flex flex-col items-center justify-center w-14 h-14 rounded-2xl -mt-5 justify-self-center btn-ripple group"
           :class="[
             currentRoute === 'Transactions'
-              ? 'bg-dark-base shadow-xl shadow-dark-base/40 scale-105'
-              : 'bg-dark-base shadow-lg shadow-dark-base/25 hover:scale-105 hover:shadow-xl hover:shadow-dark-base/35'
+              ? 'bg-dark-base shadow-xl shadow-dark-base/40'
+              : 'bg-dark-base shadow-lg shadow-dark-base/25 hover:shadow-xl hover:shadow-dark-base/35'
           ]"
         >
-          <!-- Glow ring for active -->
-          <div
-            v-if="currentRoute === 'Transactions'"
-            class="absolute inset-0 rounded-2xl animate-pulse-glow"
-          />
           <HugeiconsIcon
             :icon="Wallet02Icon"
-            class="w-6 h-6 text-kuning-pastel transition-transform duration-300"
-            :class="currentRoute === 'Transactions' ? 'scale-110' : 'group-hover:scale-105'"
+            class="w-6 h-6 text-kuning-pastel"
             :stroke-width="currentRoute === 'Transactions' ? 2.5 : 1.5"
           />
           <span
@@ -152,7 +147,8 @@
         <template v-for="item in rightItems" :key="item.key">
           <button
             @click="navigateTo(item.key)"
-            class="relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-2xl transition-all duration-300 min-w-[54px] group btn-ripple"
+            :aria-current="currentRoute === item.key ? 'page' : undefined"
+            class="relative flex min-w-0 flex-col items-center gap-0.5 px-1 py-2 rounded-2xl group btn-ripple"
             :class="currentRoute === item.key ? 'text-dark-base' : 'text-gray-400'"
           >
             <Transition name="nav-bg">
@@ -164,8 +160,7 @@
 
             <HugeiconsIcon
               :icon="item.icon"
-              class="relative w-5 h-5 transition-all duration-300"
-              :class="currentRoute === item.key ? 'scale-110 -translate-y-0.5' : 'group-hover:scale-105'"
+              class="relative w-5 h-5"
               :stroke-width="currentRoute === item.key ? 2.5 : 1.5"
             />
             <span
@@ -260,12 +255,10 @@ async function handleLogout() {
 .fade-bg-enter-from, .fade-bg-leave-to { opacity: 0; }
 
 /* Nav item bg pill */
-.nav-bg-enter-active, .nav-bg-leave-active { transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-.nav-bg-enter-from { opacity: 0; transform: scale(0.85); }
-.nav-bg-leave-to   { opacity: 0; transform: scale(0.85); }
+.nav-bg-enter-active, .nav-bg-leave-active { transition: opacity 0.15s ease; }
+.nav-bg-enter-from, .nav-bg-leave-to { opacity: 0; }
 
 /* Active dot */
-.dot-enter-active, .dot-leave-active { transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-.dot-enter-from { opacity: 0; transform: scale(0) translateY(4px); }
-.dot-leave-to   { opacity: 0; transform: scale(0) translateY(4px); }
+.dot-enter-active, .dot-leave-active { transition: opacity 0.15s ease; }
+.dot-enter-from, .dot-leave-to { opacity: 0; }
 </style>

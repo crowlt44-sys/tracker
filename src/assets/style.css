@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep the header and navigation aligned as shorter and longer pages swap. */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* ── Keyframe Animations ─────────────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(20px); }
