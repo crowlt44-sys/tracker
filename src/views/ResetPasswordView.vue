@@ -39,7 +39,10 @@
       <div v-if="mode === 'sent'" class="text-center">
         <button type="button" @click="mode = 'request'; error = ''" :class="buttonClass">Kirim Ulang Link</button>
       </div>
-      <RouterLink v-if="mode !== 'loading'" to="/auth" class="mt-6 block text-center text-sm font-bold text-dark-base hover:underline">
+      <button v-if="mode === 'update' || (mode === 'done' && needsSignOut)" type="button" :disabled="busy" @click="returnToLogin" class="mt-6 block w-full text-center text-sm font-bold text-dark-base hover:underline">
+        {{ mode === 'done' ? 'Masuk dengan password baru' : 'Batalkan dan kembali ke halaman masuk' }}
+      </button>
+      <RouterLink v-else-if="mode !== 'loading'" to="/auth" class="mt-6 block text-center text-sm font-bold text-dark-base hover:underline">
         {{ mode === 'done' ? 'Masuk dengan password baru' : 'Kembali ke halaman masuk' }}
       </RouterLink>
     </div>
@@ -48,7 +51,8 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { supabase, recoveryCallback } from '@/composables/useSupabase'
+import { supabase, recoveryCallback, finishPasswordRecovery } from '@/composables/useSupabase'
+import { useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { LockKeyIcon, CheckmarkCircle01Icon } from '@hugeicons/core-free-icons'
 
@@ -58,7 +62,9 @@ const password = ref('')
 const confirmation = ref('')
 const showPassword = ref(false)
 const busy = ref(false)
+const needsSignOut = ref(false)
 const error = ref('')
+const router = useRouter()
 const inputClass = 'mt-2 block w-full px-4 py-3.5 bg-white/60 border border-cream-200/60 shadow-sm rounded-2xl text-sm font-semibold text-dark-base focus:ring-2 focus:ring-[#FFD254] outline-none transition-all'
 const buttonClass = 'w-full py-4 bg-gradient-to-br from-dark-base to-black shadow-[0_8px_20px_rgba(0,0,0,0.15)] text-white font-extrabold rounded-2xl hover:shadow-lg transition-all disabled:opacity-70 disabled:cursor-not-allowed'
 
@@ -75,6 +81,7 @@ const description = computed(() => copy[mode.value][1])
 onMounted(async () => {
   const { data: { session }, error: sessionError } = await supabase.auth.getSession()
   if (recoveryCallback.error || sessionError || (recoveryCallback.present && !session)) {
+    finishPasswordRecovery()
     error.value = 'Link reset tidak valid atau sudah kedaluwarsa. Silakan minta link baru.'
     mode.value = 'request'
     return
@@ -110,12 +117,27 @@ async function updatePassword() {
     if (updateError) throw updateError
     password.value = ''
     confirmation.value = ''
-    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
-    if (signOutError) {
-      mode.value = 'done'
-      return
-    }
     mode.value = 'done'
+    needsSignOut.value = true
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+    if (signOutError) throw signOutError
+    finishPasswordRecovery()
+    needsSignOut.value = false
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    busy.value = false
+  }
+}
+
+async function returnToLogin() {
+  busy.value = true
+  error.value = ''
+  try {
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+    if (signOutError) throw signOutError
+    finishPasswordRecovery()
+    await router.replace('/auth')
   } catch (err) {
     error.value = err.message
   } finally {

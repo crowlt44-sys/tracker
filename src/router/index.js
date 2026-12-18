@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { supabase, recoveryCallback } from '@/composables/useSupabase'
+import { supabase, isPasswordRecovery } from '@/composables/useSupabase'
 
 const routes = [
   {
@@ -54,8 +54,10 @@ router.beforeEach(async (to, _from, next) => {
   const { data: { session } } = await supabase.auth.getSession()
   const isAuthenticated = !!session
 
-  if (recoveryCallback.recovery && to.path === '/' && _from.matched.length === 0) {
-    next('/reset-password')
+  // A recovery session can be authenticated, but it must complete the reset flow
+  // before accessing authenticated pages or the normal login redirect.
+  if (isPasswordRecovery(session) && to.name !== 'ResetPassword') {
+    next({ name: 'ResetPassword', replace: true })
     return
   }
 
@@ -66,6 +68,15 @@ router.beforeEach(async (to, _from, next) => {
   } else {
     next()
   }
+})
+
+window.addEventListener('tracker:password-recovery', () => {
+  // Do not call auth APIs from inside Supabase's synchronous auth callback.
+  setTimeout(() => {
+    if (router.currentRoute.value.name !== 'ResetPassword') {
+      router.replace({ name: 'ResetPassword' })
+    }
+  }, 0)
 })
 
 export default router

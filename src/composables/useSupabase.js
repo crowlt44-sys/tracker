@@ -4,9 +4,23 @@ import { createClient } from '@supabase/supabase-js'
 const callbackHash = new URLSearchParams(window.location.hash.slice(1))
 const callbackQuery = new URLSearchParams(window.location.search)
 export const recoveryCallback = {
-  recovery: callbackHash.get('type') === 'recovery',
-  present: callbackHash.get('type') === 'recovery' || callbackQuery.has('code'),
+  recovery: callbackHash.get('type') === 'recovery' || callbackQuery.get('type') === 'recovery',
+  present: callbackHash.has('access_token') || callbackQuery.has('code'),
   error: callbackHash.has('error') || callbackQuery.has('error')
+}
+const recoveryStorageKey = 'tracker:password-recovery-user'
+
+export function isPasswordRecovery(session) {
+  return recoveryCallback.recovery || (
+    !!session && sessionStorage.getItem(recoveryStorageKey) === session.user.id
+  )
+}
+
+export function finishPasswordRecovery() {
+  recoveryCallback.recovery = false
+  recoveryCallback.present = false
+  recoveryCallback.error = false
+  sessionStorage.removeItem(recoveryStorageKey)
 }
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -25,3 +39,16 @@ export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-key'
 )
+
+// Subscribe immediately, before the router starts. Supabase can emit this event
+// after the initial navigation or after consuming and removing the URL fragment.
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY' && session) {
+    recoveryCallback.recovery = true
+    recoveryCallback.error = false
+    sessionStorage.setItem(recoveryStorageKey, session.user.id)
+    window.dispatchEvent(new Event('tracker:password-recovery'))
+  } else if (event === 'SIGNED_OUT') {
+    finishPasswordRecovery()
+  }
+})
