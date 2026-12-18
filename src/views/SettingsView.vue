@@ -65,6 +65,41 @@
         </form>
       </div>
 
+      <section class="bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] rounded-3xl p-6 sm:p-8 mb-6">
+        <h4 class="text-xs font-bold text-dark-base uppercase tracking-widest mb-2 flex items-center gap-2">
+          <HugeiconsIcon :icon="LockKeyIcon" class="w-4 h-4 text-kuning-600" />
+          Kelola Password
+        </h4>
+        <p class="text-sm text-gray-500 mb-6">Ubah password akun untuk menjaga keamanan data keuangan Anda.</p>
+        <form @submit.prevent="handlePasswordChange" class="space-y-5">
+          <label class="block">
+            <span class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 block ml-1">Password saat ini</span>
+            <input v-model="passwordForm.current" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required :disabled="changingPassword" :class="passwordInputClass" placeholder="Masukkan password saat ini" />
+          </label>
+          <label class="block">
+            <span class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 block ml-1">Password baru</span>
+            <input v-model="passwordForm.next" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" minlength="6" required :disabled="changingPassword" :class="passwordInputClass" placeholder="Minimal 6 karakter" />
+          </label>
+          <label class="block">
+            <span class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 block ml-1">Konfirmasi password baru</span>
+            <input v-model="passwordForm.confirmation" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" minlength="6" required :disabled="changingPassword" :class="passwordInputClass" placeholder="Ulangi password baru" />
+          </label>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-sm text-gray-600">
+              <input v-model="showPassword" type="checkbox" class="accent-yellow-500" /> Tampilkan password
+            </label>
+            <button type="button" @click="sendPasswordReset" :disabled="sendingReset || changingPassword" class="text-sm font-bold text-dark-base hover:underline disabled:opacity-50">
+              {{ sendingReset ? 'Mengirim link...' : 'Lupa password?' }}
+            </button>
+          </div>
+          <p v-if="passwordError" role="alert" class="p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700">{{ passwordError }}</p>
+          <p v-if="passwordSuccess" role="status" class="p-3 rounded-xl bg-green-50 border border-green-100 text-sm text-green-700">{{ passwordSuccess }}</p>
+          <button type="submit" :disabled="changingPassword || sendingReset" class="w-full px-8 py-3.5 bg-kuning-pastel text-dark-base text-sm font-extrabold rounded-2xl shadow-[0_4px_12px_rgba(255,210,84,0.3)] hover:bg-[#FCE588] transition-all disabled:opacity-50">
+            {{ changingPassword ? 'Menyimpan...' : 'Simpan Password Baru' }}
+          </button>
+        </form>
+      </section>
+
       <!-- Logout Container -->
       <div class="bg-white/60 backdrop-blur-xl border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] rounded-3xl p-4">
         <button
@@ -88,17 +123,25 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
+import { supabase } from '@/composables/useSupabase'
 import { useFinance } from '@/composables/useFinance'
 import { goeyToast } from 'goey-toast-vue'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { Logout03Icon, UserIcon, UserCircleIcon, Image01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { Logout03Icon, UserIcon, UserCircleIcon, Image01Icon, ArrowRight01Icon, LockKeyIcon } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
-const { user, signOut } = useAuth()
+const { user, signOut, changePassword } = useAuth()
 const finance = useFinance()
 
 const profile = ref(null)
 const saving = ref(false)
+const changingPassword = ref(false)
+const sendingReset = ref(false)
+const showPassword = ref(false)
+const passwordError = ref('')
+const passwordSuccess = ref('')
+const passwordForm = ref({ current: '', next: '', confirmation: '' })
+const passwordInputClass = 'block w-full px-4 py-3.5 bg-white/50 border border-cream-200 shadow-sm rounded-2xl text-sm font-semibold text-dark-base focus:ring-2 focus:ring-[#FFD254] focus:border-transparent transition-all outline-none disabled:opacity-60'
 
 const form = ref({
   nama_lengkap: '',
@@ -135,5 +178,50 @@ async function handleUpdate() {
 async function handleLogout() {
   await signOut()
   router.push('/auth')
+}
+
+async function handlePasswordChange() {
+  if (changingPassword.value || sendingReset.value) return
+  passwordError.value = ''
+  passwordSuccess.value = ''
+  const { current, next, confirmation } = passwordForm.value
+  if (!current || next.length < 6 || next !== confirmation) {
+    passwordError.value = 'Masukkan password saat ini dan pastikan password baru minimal 6 karakter serta sama dengan konfirmasi.'
+    return
+  }
+  if (current === next) {
+    passwordError.value = 'Gunakan password baru yang berbeda dari password saat ini.'
+    return
+  }
+  changingPassword.value = true
+  try {
+    await changePassword(current, next)
+    passwordForm.value = { current: '', next: '', confirmation: '' }
+    showPassword.value = false
+    passwordSuccess.value = 'Password berhasil diubah.'
+  } catch (err) {
+    passwordError.value = err.message
+  } finally {
+    changingPassword.value = false
+  }
+}
+
+async function sendPasswordReset() {
+  if (changingPassword.value || sendingReset.value) return
+  passwordError.value = ''
+  passwordSuccess.value = ''
+  sendingReset.value = true
+  try {
+    if (!user.value?.email) throw new Error('Sesi akun berakhir. Silakan masuk kembali.')
+    const { error } = await supabase.auth.resetPasswordForEmail(user.value.email, {
+      redirectTo: new URL('/reset-password', window.location.origin).href
+    })
+    if (error) throw error
+    passwordSuccess.value = 'Link reset telah dikirim ke email akun Anda. Periksa juga folder spam.'
+  } catch (err) {
+    passwordError.value = err.message
+  } finally {
+    sendingReset.value = false
+  }
 }
 </script>

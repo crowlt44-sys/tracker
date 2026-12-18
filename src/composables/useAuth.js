@@ -40,6 +40,30 @@ export function useAuth() {
     user.value = null
   }
 
+  const changePassword = async (currentPassword, newPassword) => {
+    const account = user.value
+    if (!account?.email) throw new Error('Sesi akun berakhir. Silakan masuk kembali.')
+
+    // Verify the current password and obtain a fresh session for this account.
+    const { data, error: verifyError } = await supabase.auth.signInWithPassword({
+      email: account.email,
+      password: currentPassword
+    })
+    if (verifyError) {
+      if (verifyError.code === 'invalid_credentials') {
+        throw new Error('Password saat ini tidak sesuai.')
+      }
+      throw verifyError
+    }
+    if (data.user?.id !== account.id) throw new Error('Sesi akun berubah. Silakan masuk kembali.')
+
+    const { error } = await supabase.auth.updateUser({
+      current_password: currentPassword,
+      password: newPassword
+    })
+    if (error) throw error
+  }
+
   onMounted(() => {
     getSession()
     supabase.auth.onAuthStateChange((_event, session) => {
@@ -48,5 +72,5 @@ export function useAuth() {
     })
   })
 
-  return { user, loading, getSession, signUp, signIn, signOut }
+  return { user, loading, getSession, signUp, signIn, signOut, changePassword }
 }
